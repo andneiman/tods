@@ -605,14 +605,21 @@ private struct NoteField: View {
     @Environment(Store.self) private var store
     let task: Record
     @State private var text = ""
+    @FocusState private var focused: Bool
 
     var body: some View {
         TextField("Note", text: $text, prompt: Text("Add Note"), axis: .vertical)
             .labelsHidden()
             .textFieldStyle(.plain)
             .lineLimit(2...)
+            .focused($focused)
             .onAppear { text = task.data.note ?? "" }
             .onChange(of: task.id) { _, _ in text = task.data.note ?? "" }
+            // A note written elsewhere (the other device, an AI agent) shows up while the task is open,
+            // unless you are typing in the field right now.
+            .onChange(of: task.data.note) { _, new in
+                if !focused, (new ?? "") != text { text = new ?? "" }
+            }
             .onChange(of: text) { _, new in store.setNote(task.id, to: new) }
     }
 }
