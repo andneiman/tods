@@ -1089,7 +1089,7 @@ struct ScrollKeeperAnchor: NSViewRepresentable {
         }
     }
 
-    /// The scroll view that overlaps the list the most on screen (the list's own).
+    /// The scroll view whose frame on screen matches the list's best (the list's own).
     private static func scrollView(in root: NSView, matching frame: NSRect) -> NSScrollView? {
         var best: (NSScrollView, CGFloat)?
         var stack = [root]
@@ -1097,7 +1097,8 @@ struct ScrollKeeperAnchor: NSViewRepresentable {
             if let sv = v as? NSScrollView {
                 let f = sv.convert(sv.bounds, to: nil)
                 let overlap = f.intersection(frame)
-                let score = overlap.isNull ? 0 : overlap.width * overlap.height
+                let shared = overlap.isNull ? 0 : overlap.width * overlap.height
+                let score = shared - (f.width * f.height - shared)   // closest match, not an outer scroll view
                 if score > 0, score > (best?.1 ?? 0) { best = (sv, score) }
             }
             stack.append(contentsOf: v.subviews)
