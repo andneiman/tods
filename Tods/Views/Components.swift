@@ -1016,3 +1016,93 @@ private struct MacReorderDrop: DropDelegate {
     }
 }
 #endif
+
+#if os(macOS)
+// MARK: - Mac: keep the list still while a task is picked
+
+/// Holds a list's scroll position for a moment while its rows redraw (picking another task),
+/// so the table never jumps. Scrolling by the user later is untouched.
+@MainActor
+final class ScrollKeeper {
+    weak var scrollView: NSScrollView? {
+        didSet {
+            if let token { NotificationCenter.default.removeObserver(token) }
+            guard let clip = scrollView?.contentView else { return }
+            clip.postsBoundsChangedNotifications = true
+            token = NotificationCenter.default.addObserver(
+                forName: NSView.boundsDidChangeNotification, object: clip, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.restoreIfHeld() }
+            }
+        }
+    }
+    private var token: NSObjectProtocol?
+    private var saved: NSPoint?
+    private var until = Date.distantPast
+
+    /// Call right before the selection changes.
+    func hold(for seconds: TimeInterval = 0.4) {
+        guard let clip = scrollView?.contentView else { return }
+        saved = clip.bounds.origin
+        until = Date().addingTimeInterval(seconds)
+        // Also put it back after the redraw has settled, in case no bounds change was posted.
+        for delay in [0.0, 0.05, 0.2] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self] in self?.restoreIfHeld() }
+        }
+    }
+
+    private func restoreIfHeld() {
+        guard let saved, Date() < until, let scroll = scrollView else { return }
+        let clip = scroll.contentView
+        let maxY = max(0, (scroll.documentView?.frame.height ?? 0) - clip.bounds.height)
+        let target = NSPoint(x: saved.x, y: min(saved.y, maxY))
+        guard abs(clip.bounds.origin.y - target.y) > 0.5 else { return }
+        clip.setBoundsOrigin(target)
+        scroll.reflectScrolledClipView(clip)
+    }
+}
+
+/// Placed behind a List: finds the list's scroll view (same frame on screen) for its ScrollKeeper.
+struct ScrollKeeperAnchor: NSViewRepresentable {
+    let keeper: ScrollKeeper
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async { attach(view) }
+        return view
+    }
+
+    func updateNSView(_ view: NSView, context: Context) {
+        if keeper.scrollView == nil { DispatchQueue.main.async { attach(view) } }
+    }
+
+    private func attach(_ view: NSView) {
+        guard keeper.scrollView == nil, view.window != nil else { return }
+        let frame = view.convert(view.bounds, to: nil)
+        var ancestor = view.superview
+        while let a = ancestor {
+            if let found = Self.scrollView(in: a, matching: frame) {
+                keeper.scrollView = found
+                return
+            }
+            ancestor = a.superview
+        }
+    }
+
+    /// The scroll view that overlaps the list the most on screen (the list's own).
+    private static func scrollView(in root: NSView, matching frame: NSRect) -> NSScrollView? {
+        var best: (NSScrollView, CGFloat)?
+        var stack = [root]
+        while let v = stack.popLast() {
+            if let sv = v as? NSScrollView {
+                let f = sv.convert(sv.bounds, to: nil)
+                let overlap = f.intersection(frame)
+                let score = overlap.isNull ? 0 : overlap.width * overlap.height
+                if score > 0, score > (best?.1 ?? 0) { best = (sv, score) }
+            }
+            stack.append(contentsOf: v.subviews)
+        }
+        return best?.0
+    }
+}
+#endif

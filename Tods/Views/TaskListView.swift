@@ -12,6 +12,9 @@ struct TaskListView: View {
     @State private var justAdded: String?
     @State private var showTuning = false
     @State private var draggingTask: String?   // Mac: the task being dragged to a new place
+    #if os(macOS)
+    @State private var scrollKeeper = ScrollKeeper()   // Mac: picking a task never scrolls the list
+    #endif
     static let showsAddBarTuning = false
     @State private var editingSection: String? = RootView.demoScreen == "section" ? "demo-12" : nil
     @FocusState private var adding: Bool
@@ -48,8 +51,8 @@ struct TaskListView: View {
                 Section {
                     if showDone {
                         ForEach(tasks.done) { item in
-                            TaskRow(task: item, scope: scope, onEditTitle: { selectedTask = item.id }, isSelected: selectedTask == item.id)
-                                .selectable(item.id, selection: $selectedTask)
+                            TaskRow(task: item, scope: scope, onEditTitle: { pick.wrappedValue = item.id }, isSelected: selectedTask == item.id)
+                                .selectable(item.id, selection: pick)
                         }
                     }
                 } header: {
@@ -72,6 +75,7 @@ struct TaskListView: View {
         }
         #if os(macOS)
         .listStyle(.inset)
+        .background(ScrollKeeperAnchor(keeper: scrollKeeper))
         .onExitCommand { selectedTask = nil }
         #else
         .listStyle(.plain)
@@ -158,6 +162,20 @@ struct TaskListView: View {
         #endif
     }
 
+    /// Selection from a click on a row. On the Mac the list keeps its scroll position while the
+    /// rows redraw for the new selection (otherwise AppKit's table sometimes jumps near the bottom).
+    private var pick: Binding<String?> {
+        Binding(
+            get: { selectedTask },
+            set: { id in
+                #if os(macOS)
+                scrollKeeper.hold()
+                #endif
+                selectedTask = id
+            }
+        )
+    }
+
     // MARK: Rows
 
     @ViewBuilder
@@ -206,8 +224,8 @@ struct TaskListView: View {
             #endif
             // No swipe on section headers: delete lives in the section editor (iPhone) or the right-click menu (Mac).
         } else {
-            TaskRow(task: item, scope: scope, onEditTitle: { selectedTask = item.id }, isSelected: selectedTask == item.id)
-                .selectable(item.id, selection: $selectedTask)
+            TaskRow(task: item, scope: scope, onEditTitle: { pick.wrappedValue = item.id }, isSelected: selectedTask == item.id)
+                .selectable(item.id, selection: pick)
         }
     }
 
