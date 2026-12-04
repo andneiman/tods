@@ -928,3 +928,91 @@ struct BrandStar: View {
             .frame(width: size, height: size)
     }
 }
+
+#if os(macOS)
+// MARK: - Mac drag to reorder
+
+extension View {
+    /// Mac drag to reorder, as on the iPhone: the whole row lifts as one solid card,
+    /// its place stays an empty gap that moves through the list, and the others make room live.
+    func macReorderable<Preview: View>(
+        _ id: String,
+        dragging: Binding<String?>,
+        move: @escaping (_ id: String, _ target: String) -> Void,
+        @ViewBuilder preview: @escaping () -> Preview
+    ) -> some View {
+        modifier(MacReorderRow(id: id, dragging: dragging, move: move, preview: preview))
+    }
+
+    /// Ends a reorder drag that was dropped outside any row (the button is up but no drop arrived),
+    /// so the lifted row never stays hidden.
+    func endsMacReorder(_ dragging: Binding<String?>) -> some View {
+        task(id: dragging.wrappedValue) {
+            guard dragging.wrappedValue != nil else { return }
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(150))
+                if NSEvent.pressedMouseButtons & 1 == 0 {
+                    withAnimation(.snappy) { dragging.wrappedValue = nil }
+                    return
+                }
+            }
+        }
+    }
+}
+
+private struct MacReorderRow<Preview: View>: ViewModifier {
+    @Environment(Store.self) private var store
+    let id: String
+    @Binding var dragging: String?
+    let move: (_ id: String, _ target: String) -> Void
+    let preview: () -> Preview
+    @State private var size: CGSize = .zero
+
+    func body(content: Content) -> some View {
+        content
+            .background(GeometryReader { g in
+                Color.clear
+                    .onAppear { size = g.size }
+                    .onChange(of: g.size) { _, new in size = new }
+            })
+            .opacity(dragging == id ? 0 : 1)   // the row's place stays as a gap while it is lifted
+            .onDrag {
+                dragging = id
+                return NSItemProvider(object: id as NSString)
+            } preview: {
+                preview()
+                    .environment(store)
+                    .frame(width: max(size.width, 120), height: max(size.height, 20), alignment: .leading)
+                    .padding(.horizontal, 10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .fill(Color(nsColor: .controlBackgroundColor))
+                    )
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 9, style: .continuous)
+                            .strokeBorder(Color.primary.opacity(0.14), lineWidth: 0.5)
+                    )
+            }
+            .onDrop(of: [.text], delegate: MacReorderDrop(target: id, dragging: $dragging, move: move))
+    }
+}
+
+private struct MacReorderDrop: DropDelegate {
+    let target: String
+    @Binding var dragging: String?
+    let move: (_ id: String, _ target: String) -> Void
+
+    func dropEntered(info: DropInfo) {
+        guard let id = dragging, id != target else { return }
+        withAnimation(.snappy) { move(id, target) }
+    }
+
+    /// A move, not a copy: no green "+" on the cursor.
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+
+    func performDrop(info: DropInfo) -> Bool {
+        withAnimation(.snappy) { dragging = nil }
+        return true
+    }
+}
+#endif

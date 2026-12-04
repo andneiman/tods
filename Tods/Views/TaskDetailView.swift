@@ -395,12 +395,10 @@ private struct MacTaskPane: View {
                     ForEach(openSteps) { step in
                         StepRow(step: step)
                             .padding(.vertical, 3)
-                            // Drag to reorder: the other steps make room live while you drag, as a move (no "+" badge).
-                            .onDrag {
-                                draggingStep = step.id
-                                return NSItemProvider(object: step.id as NSString)
+                            // Drag to reorder: the whole step lifts as a card and the others make room live.
+                            .macReorderable(step.id, dragging: $draggingStep, move: { store.moveStep($0, to: $1) }) {
+                                StepRow(step: step).padding(.vertical, 3)
                             }
-                            .onDrop(of: [.text], delegate: StepDropDelegate(target: step.id, dragging: $draggingStep, store: store))
                     }
 
                     HStack(spacing: 8) {
@@ -512,6 +510,7 @@ private struct MacTaskPane: View {
             .ignoresSafeArea(.container, edges: .top)
         }
         .onAppear { title = task.title }
+        .endsMacReorder($draggingStep)
         // A typed step is kept even without pressing return: on close, on Done, on switching tasks, on tapping away.
         .onDisappear { saveDraftStep(for: task.id) }
         .onChange(of: task.id) { old, _ in saveDraftStep(for: old) }
@@ -660,26 +659,6 @@ struct CompletedStepsHeader: View {
                 .foregroundStyle(.tint)
         }
         .textCase(nil)
-    }
-}
-
-/// Mac: reorders steps live while one is dragged over the others.
-struct StepDropDelegate: DropDelegate {
-    let target: String
-    @Binding var dragging: String?
-    let store: Store
-
-    func dropEntered(info: DropInfo) {
-        guard let id = dragging, id != target else { return }
-        withAnimation(.snappy) { store.moveStep(id, to: target) }
-    }
-
-    /// A move, not a copy: no green "+" on the cursor.
-    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
-
-    func performDrop(info: DropInfo) -> Bool {
-        dragging = nil
-        return true
     }
 }
 

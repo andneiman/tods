@@ -11,6 +11,7 @@ struct TaskListView: View {
     @State private var sectionText = ""
     @State private var justAdded: String?
     @State private var showTuning = false
+    @State private var draggingTask: String?   // Mac: the task being dragged to a new place
     static let showsAddBarTuning = false
     @State private var editingSection: String? = RootView.demoScreen == "section" ? "demo-12" : nil
     @FocusState private var adding: Bool
@@ -33,10 +34,15 @@ struct TaskListView: View {
 
             ForEach(tasks.open) { item in
                 row(item)
+                    #if os(macOS)
+                    .modifier(MacTaskDrag(item: item, scope: scope, enabled: mover != nil, dragging: $draggingTask))
+                    #endif
                     // No line above the first task.
                     .listRowSeparator(item.id == tasks.open.first?.id ? .hidden : .automatic, edges: .top)
             }
+            #if os(iOS)
             .onMove(perform: mover)
+            #endif
 
             if !tasks.done.isEmpty {
                 Section {
@@ -122,6 +128,9 @@ struct TaskListView: View {
             if !focused { commitSection() }
         }
         .modifier(TaskInspector(selection: $selectedTask))
+        #if os(macOS)
+        .endsMacReorder($draggingTask)
+        #endif
         #if os(iOS)
         // Live tuning of the add field's look: hidden (set `showsAddBarTuning` to true to bring the button back).
         // The values already set stay in effect.
@@ -412,6 +421,33 @@ private struct SectionEditor: View {
         .onDisappear {
             let t = name.trimmingCharacters(in: .whitespacesAndNewlines)
             if !t.isEmpty, store.record(id) != nil { store.rename(id, to: t) }
+        }
+    }
+}
+#endif
+
+#if os(macOS)
+/// Mac: drag a task or section to a new place; it lifts as one card, as on the iPhone.
+private struct MacTaskDrag: ViewModifier {
+    @Environment(Store.self) private var store
+    let item: Record
+    let scope: Scope
+    let enabled: Bool
+    @Binding var dragging: String?
+
+    func body(content: Content) -> some View {
+        if enabled {
+            content.macReorderable(item.id, dragging: $dragging, move: { store.moveTask($0, onto: $1, in: scope) }) {
+                if item.isSection {
+                    Text(item.title)
+                        .font(.headline)
+                        .foregroundStyle(SectionColor(stored: item.data.color).color)
+                } else {
+                    TaskRow(task: item, scope: scope)
+                }
+            }
+        } else {
+            content
         }
     }
 }

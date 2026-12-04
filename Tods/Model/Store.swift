@@ -560,6 +560,14 @@ final class Store {
         }
     }
 
+    /// Mac drag and drop: a task dragged over another one takes its place (the others shift by one).
+    func moveTask(_ id: String, onto targetID: String, in scope: Scope) {
+        let items = tasks(in: scope).open
+        guard let from = items.firstIndex(where: { $0.id == id }),
+              let to = items.firstIndex(where: { $0.id == targetID }), from != to else { return }
+        reorder(in: scope, from: IndexSet(integer: from), to: to > from ? to + 1 : to)
+    }
+
     // Steps
 
     func addStep(to taskID: String, title raw: String) {
