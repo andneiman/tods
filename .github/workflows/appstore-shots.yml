@@ -1,0 +1,94 @@
+# App Store screenshots on demo data, at the sizes App Store Connect asks for:
+#   iPhone 6.9" (1320 x 2868, from an iPhone Pro Max simulator) and Mac (2880 x 1800).
+# Run it by hand: Actions -> App Store screenshots -> Run workflow. Results go to the appstore-shots branch.
+name: App Store screenshots
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  shots:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Store-ready demo data (no tuning button, no layout-test task, a shorter My Day)
+        run: |
+          sed -i '' 's/static let showsAddBarTuning = true/static let showsAddBarTuning = false/' Tods/Views/TaskListView.swift
+          sed -i '' '/Check a long task title that does not fit/d' Tods/Model/Store.swift
+          sed -i '' 's/for t in \["Renew the passport", "Book the dentist", "Call the landlord about the heater", "Pick up the dry cleaning", "Plan the team offsite", "Read the investor update"\]/for t in ["Renew the passport", "Book the dentist"]/' Tods/Model/Store.swift
+          git diff --stat
+      - name: Build for iOS Simulator and macOS
+        run: |
+          xcodebuild -project Tods.xcodeproj -target Tods -sdk iphonesimulator \
+            -configuration Debug CODE_SIGNING_ALLOWED=NO build > ios.log 2>&1 || true
+          grep -q "BUILD SUCCEEDED" ios.log || { grep -n -B2 -A6 "error:" ios.log | head -100; exit 1; }
+          xcodebuild -project Tods.xcodeproj -scheme Tods -destination 'platform=macOS' \
+            -configuration Debug -derivedDataPath dd build > mac.log 2>&1 || true
+          grep -q "BUILD SUCCEEDED" mac.log || { grep -n -B2 -A6 "error:" mac.log | head -100; exit 1; }
+      - name: iPhone 6.9-inch screenshots
+        run: |
+          mkdir -p out/iphone
+          xcrun simctl list devices available | grep -E "Pro Max" | head -10
+          UDID=$(xcrun simctl list devices available | grep -E "iPhone 1[6-9] Pro Max \(" | tail -1 | grep -oE "[0-9A-F-]{36}")
+          [ -n "$UDID" ] || { echo "::error::No iPhone Pro Max simulator"; exit 1; }
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          xcrun simctl install "$UDID" build/Debug-iphonesimulator/Tods.app
+          n=0
+          for screen in myday list detail home; do
+            n=$((n+1))
+            xcrun simctl terminate "$UDID" com.andneiman.tododo 2>/dev/null || true
+            xcrun simctl launch "$UDID" com.andneiman.tododo -demo YES -demoScreen $screen
+            sleep 6
+            xcrun simctl io "$UDID" screenshot "out/iphone/$n-$screen.png"
+          done
+          sips -g pixelWidth -g pixelHeight out/iphone/*.png
+      - name: Mac screenshots (the Tods window on a plain background)
+        run: |
+          mkdir -p out/mac
+          cat > winid.swift <<'SWIFT'
+          import CoreGraphics
+          let list = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] ?? []
+          let wins = list.filter { ($0[kCGWindowOwnerName as String] as? String) == "Tods" && ($0[kCGWindowLayer as String] as? Int) == 0 }
+          let big = wins.max { a, b in
+            let ra = a[kCGWindowBounds as String] as? [String: Double] ?? [:], rb = b[kCGWindowBounds as String] as? [String: Double] ?? [:]
+            return (ra["Width"] ?? 0) * (ra["Height"] ?? 0) < (rb["Width"] ?? 0) * (rb["Height"] ?? 0)
+          }
+          if let n = big?[kCGWindowNumber as String] as? Int { print(n) }
+          SWIFT
+          n=0
+          for screen in myday list detail; do
+            n=$((n+1))
+            pkill -x Tods 2>/dev/null || true
+            sleep 1
+            rm -rf ~/Library/Saved\ Application\ State/com.andneiman.tododo.savedState
+            open dd/Build/Products/Debug/Tods.app --args -demo YES -demoScreen $screen -ApplePersistenceIgnoreState YES
+            sleep 7
+            WID=$(swift winid.swift)
+            echo "$screen: window $WID"
+            [ -n "$WID" ] || { echo "::error::Tods window not found"; exit 1; }
+            screencapture -x -o -l "$WID" out/mac/win.png
+            python3 - "$n-$screen" <<'PY'
+          import subprocess, sys
+          # Scale the window to fit 2880 x 1800 with a margin, centered on a light gray background.
+          def size(p):
+              o = subprocess.check_output(["sips", "-g", "pixelWidth", "-g", "pixelHeight", p], text=True).split()
+              return int(o[o.index("pixelWidth:") + 1]), int(o[o.index("pixelHeight:") + 1])
+          w, h = size("out/mac/win.png")
+          k = min(2880 * 0.9 / w, 1800 * 0.9 / h)
+          subprocess.check_call(["sips", "-z", str(int(h * k)), str(int(w * k)), "out/mac/win.png", "--out", "out/mac/scaled.png"], stdout=subprocess.DEVNULL)
+          subprocess.check_call(["sips", "--padToHeightWidth", "1800", "2880", "--padColor", "F2F2F7", "out/mac/scaled.png", "--out", f"out/mac/{sys.argv[1]}.png"], stdout=subprocess.DEVNULL)
+          PY
+            rm -f out/mac/win.png out/mac/scaled.png
+          done
+          pkill -x Tods 2>/dev/null || true
+          sips -g pixelWidth -g pixelHeight out/mac/*.png
+      - name: Publish to the appstore-shots branch
+        run: |
+          cd out
+          git init -q -b appstore-shots
+          git config user.name "github-actions" && git config user.email "actions@users.noreply.github.com"
+          git add . && git commit -q -m "App Store screenshots for ${GITHUB_SHA::7}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" appstore-shots

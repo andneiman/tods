@@ -1,0 +1,64 @@
+# "Release server": tests the server, then publishes backend/ as a GitHub release
+# server-v<version> (version from backend/lib/version.js). Tods servers check these
+# releases and update themselves.
+name: Release server
+
+on:
+  workflow_dispatch:
+    inputs:
+      rollout:
+        description: "Share of servers that take it now, % (100 = everyone)"
+        default: "100"
+      notes:
+        description: "What changed"
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: t
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Server tests on Postgres
+        working-directory: backend
+        run: |
+          npm ci --silent
+          rm -f /tmp/seed.json
+          TODS_LOCAL_FILE=/tmp/seed.json node test/sync.test.mjs seed
+          TODS_LOCAL_FILE=/tmp/seed.json DATABASE_URL="postgres://postgres:postgres@localhost:5432/t" node test/sync.test.mjs run
+      - name: Package and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ROLLOUT: ${{ inputs.rollout }}
+          NOTES: ${{ inputs.notes }}
+        run: |
+          set -e
+          V=$(node -e "import('./backend/lib/version.js').then(m => console.log(m.SERVER_VERSION))")
+          MIN_APP=$(node -e "import('./backend/lib/version.js').then(m => console.log(m.MIN_APP_BUILD))")
+          TAG="server-v$V"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::$TAG is already released. Bump SERVER_VERSION in backend/lib/version.js first."; exit 1
+          fi
+          tar czf tods-server.tar.gz --exclude=./test --exclude=./node_modules -C backend .
+          SHA=$(sha256sum tods-server.tar.gz | cut -d' ' -f1)
+          node -e '
+            const m = { version: process.argv[1], minAppBuild: Number(process.argv[2]), rollout: Number(process.env.ROLLOUT || 100),
+                        sha256: process.argv[3], revoked: false, publishedAt: new Date().toISOString() };
+            require("fs").writeFileSync("manifest.json", JSON.stringify(m, null, 2));
+          ' "$V" "$MIN_APP" "$SHA"
+          cat manifest.json
+          gh release create "$TAG" tods-server.tar.gz manifest.json --title "Server $V" --notes "${NOTES:-Server $V}" --target "$GITHUB_SHA"

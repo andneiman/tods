@@ -1,0 +1,48 @@
+# Opens Tods to external testers (public TestFlight link): test information, review contact,
+# the "Public" group, and submits the newest iOS and macOS builds for TestFlight review.
+# Secrets: ASC_* (as for TestFlight), REVIEW_CONTACT (JSON: first, last, phone, email, feedback),
+#          DEMO_SETUP_LINK (connection link to the demo server, for Apple's reviewers only).
+name: TestFlight public link
+
+on:
+  workflow_dispatch:
+
+jobs:
+  external-beta:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure and submit
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          REVIEW_CONTACT: ${{ secrets.REVIEW_CONTACT }}
+          DEMO_SETUP_LINK: ${{ secrets.DEMO_SETUP_LINK }}
+          BUNDLE_ID: com.andneiman.tododo
+          PRIVACY_URL: https://tods-demo.vercel.app/privacy.html
+          BETA_DESCRIPTION: |-
+            Tods is a minimalist to-do list for iPhone and Mac, designed in the style of native Apple apps — clean, calm and fast.
+
+            Built for AI: connect Tods to Claude or ChatGPT and manage your tasks in plain language. Your assistant can read, add and organize tasks for you, while you keep a simple, focused list.
+          WHAT_TO_TEST: |-
+            Please connect your own server (Settings → Connection Code) and test:
+            - Sync between iPhone and Mac: add, edit, complete and reorder tasks on one device and check they appear on the other.
+            - Working with your tasks through Claude or ChatGPT: connect Tods as a connector and ask the assistant to add, find, move or complete tasks.
+            - Everyday use: lists, steps, My Day, stars, drag to reorder, swipe actions.
+        run: |
+          set -e
+          pip install --quiet pyjwt cryptography
+          for v in ASC_ISSUER_ID ASC_KEY_ID ASC_KEY_P8 REVIEW_CONTACT DEMO_SETUP_LINK; do
+            [ -n "${!v}" ] || { echo "::error::Secret $v is missing"; exit 1; }
+          done
+          echo "::add-mask::$DEMO_SETUP_LINK"
+          eval "$(python3 -c '
+          import json, os, shlex
+          c = json.loads(os.environ["REVIEW_CONTACT"])
+          for k, v in {"CONTACT_FIRST": c["first"], "CONTACT_LAST": c["last"], "CONTACT_PHONE": c["phone"],
+                       "CONTACT_EMAIL": c["email"], "FEEDBACK_EMAIL": c.get("feedback") or c["email"]}.items():
+              print(f"export {k}={shlex.quote(v)}")
+          ')"
+          export REVIEW_NOTES="Tods works fully without an account or server. To try sync and the AI connector, connect the demo server: on the iPhone or Mac with Tods installed, open this link (Safari or Notes), or paste it into Settings → Connection Code: $DEMO_SETUP_LINK — it has sample tasks. The same tasks are then available on every device connected with this link."
+          python3 scripts/asc-external-beta.py
