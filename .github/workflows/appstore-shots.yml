@@ -51,6 +51,14 @@ jobs:
           }
           if let n = big?[kCGWindowNumber as String] as? Int { print(n) }
           SWIFT
+          # The runner VM defaults differ from a normal Mac: use the blue accent and full transparency.
+          defaults read com.apple.universalaccess 2>/dev/null | grep -iE "transparency|contrast" || true
+          defaults read -g AppleAccentColor 2>/dev/null || echo "AppleAccentColor not set"
+          defaults delete -g AppleAccentColor 2>/dev/null || true
+          defaults write -g AppleAccentColor -int 4 || true
+          defaults write com.apple.universalaccess reduceTransparency -bool false 2>/dev/null || true
+          defaults write com.apple.universalaccess increaseContrast -bool false 2>/dev/null || true
+          system_profiler SPDisplaysDataType | grep -iE "Metal|Resolution|Chipset" || true
           n=0
           for screen in myday detail; do
             n=$((n+1))

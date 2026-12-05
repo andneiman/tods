@@ -171,9 +171,13 @@ final class Store {
             put("t2", .task) { $0.title = "Email Anna the signed contract"; $0.listId = "demo-2"; $0.myDay = true }
             put("t3", .task) { $0.title = "Prepare the quarterly report"; $0.listId = "demo-2"; $0.myDay = true }
             put("h2", .task) { $0.title = "Personal"; $0.isSection = true; $0.myDay = true; $0.color = "green" }
-            put("t4", .task) { $0.title = "Buy groceries"; $0.listId = "demo-3"; $0.myDay = true }
             put("t5", .task) { $0.title = "Call Mom"; $0.listId = "demo-3"; $0.myDay = true; $0.important = true }
+            put("t4", .task) { $0.title = "Buy groceries"; $0.listId = "demo-3"; $0.myDay = true }
+            for i in 1...42 { put("gs\(i)", .step) { $0.title = "Item \(i)"; $0.taskId = "t4" } }
             put("t6", .task) { $0.title = "Reschedule the call with my spiritual mentor"; $0.listId = "demo-3"; $0.myDay = true }
+            put("h3", .task) { $0.title = "Relationships"; $0.isSection = true; $0.myDay = true; $0.color = "pink" }
+            put("t8", .task) { $0.title = "Make up with Maria"; $0.listId = "demo-3"; $0.myDay = true; $0.important = true }
+            put("t9", .task) { $0.title = "Text Dima back (it’s been three weeks)"; $0.listId = "demo-3"; $0.myDay = true }
             if var r = records["demo-6"] { r.data.myDayPosition = 0.5; records["demo-6"] = r }
             return
         }
@@ -186,7 +190,7 @@ final class Store {
         put("h2", .task) { $0.title = "Think About"; $0.isSection = true; $0.myDay = true; $0.color = "gray" }
         put("t4", .task) { $0.title = "How to cut our costs by 90%"; $0.listId = "demo-2"; $0.myDay = true }
         put("t5", .task) { $0.title = "How to make the product more secure"; $0.listId = "demo-2"; $0.myDay = true }
-        put("t6", .task) { $0.title = "A name for the product (not “AI-something”)"; $0.listId = "demo-2"; $0.myDay = true }
+        put("t6", .task) { $0.title = "A name for the product"; $0.listId = "demo-2"; $0.myDay = true }
         // Work backlog, not planned for today yet.
         put("w1", .task) { $0.title = "Prepare the quarterly report"; $0.listId = "demo-2" }
         put("w2", .task) { $0.title = "Clean up the spam folder"; $0.listId = "demo-2" }
