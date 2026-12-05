@@ -63,6 +63,7 @@ jobs:
             echo "$screen: window $WID"
             [ -n "$WID" ] || { echo "::error::Tods window not found"; exit 1; }
             screencapture -x -o -l "$WID" out/mac/win.png
+            cp out/mac/win.png "out/mac/raw-$screen.png"
             python3 - "$n-$screen" <<'PY'
           import subprocess, sys
           # Scale the window to fit 2880 x 1800 with a margin, centered on a light gray background.
