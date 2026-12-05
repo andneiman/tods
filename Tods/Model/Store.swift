@@ -176,7 +176,7 @@ final class Store {
             for i in 1...42 { put("gs\(i)", .step) { $0.title = "Item \(i)"; $0.taskId = "t4" } }
             put("t6", .task) { $0.title = "Reschedule the call with my spiritual mentor"; $0.listId = "demo-3"; $0.myDay = true }
             put("h3", .task) { $0.title = "Relationships"; $0.isSection = true; $0.myDay = true; $0.color = "purple" }
-            put("t8", .task) { $0.title = "Make up with Maria"; $0.listId = "demo-3"; $0.myDay = true; $0.important = true }
+            put("t8", .task) { $0.title = "Make up with Lucia"; $0.listId = "demo-3"; $0.myDay = true; $0.important = true }
             put("t9", .task) { $0.title = "Text Dima back (it’s been three weeks)"; $0.listId = "demo-3"; $0.myDay = true }
             if var r = records["demo-6"] { r.data.myDayPosition = 0.5; records["demo-6"] = r }
             return
