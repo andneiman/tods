@@ -172,7 +172,7 @@ export const tools = [
               my_day: { type: 'boolean' },
               important: { type: 'boolean' },
               steps: { type: 'array', items: { type: 'string' } },
-              note: { type: 'string', description: 'Free-form note' },
+              note: { type: 'string', description: 'Free-form note shown inside the task' },
             },
             required: ['title'],
           },
@@ -209,7 +209,7 @@ export const tools = [
   },
   {
     name: 'update_task',
-    description: 'Change a task: rename, set its note, complete/reopen, toggle important or My Day, move to another list, move under a section, or set a section divider\'s color. Only provided fields change.',
+    description: 'Change a task: rename, set its note (or use set_task_note), complete/reopen, toggle important or My Day, move to another list, move under a section, or set a section divider\'s color. Only provided fields change.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -275,6 +275,27 @@ export const tools = [
         if (willBeMyDay && has(day)) patch.myDayPosition = slot(day, 'myDayPosition', a.section);
       }
       return view(state, update(state, t, patch));
+    },
+  },
+  {
+    name: 'set_task_note',
+    description: 'Write, replace or clear the note of a task (the free-form text field under its steps in the app). Use append to add a line to the end of the existing note instead of replacing it.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        id: { type: 'string', description: 'Task id (from list_tasks or search_tasks)' },
+        note: { type: 'string', description: 'The note text ("" clears the note)' },
+        append: { type: 'boolean', description: 'Add the text as a new line at the end of the existing note. Default false (replace).' },
+      },
+      required: ['id', 'note'],
+    },
+    run(state, a) {
+      const t = getTask(state, a.id);
+      if (t.data.isSection) fail('Section dividers have no note');
+      const text = String(a.note ?? '');
+      const old = t.data.note || '';
+      const next = a.append && old ? `${old}\n${text}` : text;
+      return view(state, update(state, t, { note: next.trim() ? next : null }));
     },
   },
   {
