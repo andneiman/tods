@@ -30,7 +30,7 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           xcrun simctl install "$UDID" build/Debug-iphonesimulator/Tods.app
-          for shot in store:myday store:list store:detail group:myday; do
+          for shot in group:myday store:myday store:list store:detail; do
             set=${shot%%:*}; screen=${shot##*:}
             xcrun simctl terminate "$UDID" com.andneiman.tododo 2>/dev/null || true
             xcrun simctl launch "$UDID" com.andneiman.tododo -demo YES -demoSet $set -demoScreen $screen
@@ -58,7 +58,10 @@ jobs:
             sleep 1
             rm -rf ~/Library/Saved\ Application\ State/com.andneiman.tododo.savedState
             open dd/Build/Products/Debug/Tods.app --args -demo YES -demoSet store -demoScreen $screen -ApplePersistenceIgnoreState YES
-            sleep 7
+            sleep 5
+            # Bring Tods to the front: an inactive window draws gray sidebar icons and flat controls.
+            osascript -e 'tell application "Tods" to activate' || true
+            sleep 3
             WID=$(swift winid.swift)
             echo "$screen: window $WID"
             [ -n "$WID" ] || { echo "::error::Tods window not found"; exit 1; }

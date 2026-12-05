@@ -165,7 +165,7 @@ final class Store {
             $0.note = "Dmitry wants the final version by Friday. He says this every Friday." }
         put("s1", .step) { $0.title = "Draft the story"; $0.taskId = "demo-6"; $0.completed = true; $0.completedAt = now }
         put("s2", .step) { $0.title = "Cut it down to 12 slides"; $0.taskId = "demo-6"; $0.important = true }
-        put("s3", .step) { $0.title = "Remove the word “synergy”"; $0.taskId = "demo-6"; $0.important = true }
+        put("s3", .step) { $0.title = "Add a slide about the market"; $0.taskId = "demo-6"; $0.important = true }
         if set == "group" {
             put("h1", .task) { $0.title = "Work"; $0.isSection = true; $0.myDay = true; $0.color = "blue"; $0.myDayPosition = 0 }
             put("t2", .task) { $0.title = "Email Anna the signed contract"; $0.listId = "demo-2"; $0.myDay = true }
@@ -178,18 +178,19 @@ final class Store {
             return
         }
         put("h1", .task) { $0.title = "To Do"; $0.isSection = true; $0.myDay = true; $0.color = "purple"; $0.myDayPosition = 0 }
-        put("t1", .task) { $0.title = "Book a room for the Friday demo"; $0.listId = "demo-2"; $0.myDay = true; $0.myDayPosition = 0.2 }
-        if var r = records["demo-6"] { r.data.myDayPosition = 0.4; records["demo-6"] = r }
-        put("t2", .task) { $0.title = "Email Anna the signed contract"; $0.listId = "demo-2"; $0.myDay = true; $0.important = true }
-        put("t3", .task) { $0.title = "Reschedule the call with my spiritual mentor"; $0.listId = "demo-3"; $0.myDay = true }
+        if var r = records["demo-6"] { r.data.myDayPosition = 0.1; records["demo-6"] = r }
+        put("t2", .task) { $0.title = "Email Anna the signed contract"; $0.listId = "demo-2"; $0.myDay = true; $0.important = true; $0.myDayPosition = 0.2 }
+        put("t1", .task) { $0.title = "Book a room for the Friday demo"; $0.listId = "demo-2"; $0.myDay = true; $0.myDayPosition = 0.3 }
+        put("t3", .task) { $0.title = "Reschedule the call with my spiritual mentor"; $0.listId = "demo-3"; $0.myDay = true; $0.myDayPosition = 0.4 }
+        put("t7", .task) { $0.title = "Send the weekly update to the team"; $0.listId = "demo-2"; $0.myDay = true; $0.myDayPosition = 0.5 }
         put("h2", .task) { $0.title = "Think About"; $0.isSection = true; $0.myDay = true; $0.color = "gray" }
-        put("t4", .task) { $0.title = "A concept for the new onboarding"; $0.listId = "demo-2"; $0.myDay = true }
-        put("t5", .task) { $0.title = "Do we need a meeting about meetings?"; $0.listId = "demo-2"; $0.myDay = true }
+        put("t4", .task) { $0.title = "How to cut our costs by 90%"; $0.listId = "demo-2"; $0.myDay = true }
+        put("t5", .task) { $0.title = "How to make the product more secure"; $0.listId = "demo-2"; $0.myDay = true }
         put("t6", .task) { $0.title = "A name for the product (not “AI-something”)"; $0.listId = "demo-2"; $0.myDay = true }
         // Work backlog, not planned for today yet.
         put("w1", .task) { $0.title = "Prepare the quarterly report"; $0.listId = "demo-2" }
-        put("w2", .task) { $0.title = "Answer 214 unread emails"; $0.listId = "demo-2" }
-        put("w3", .task) { $0.title = "Fix the bug nobody can reproduce"; $0.listId = "demo-2" }
+        put("w2", .task) { $0.title = "Clean up the spam folder"; $0.listId = "demo-2" }
+        put("w3", .task) { $0.title = "Cancel the subscriptions I forgot about"; $0.listId = "demo-2" }
         put("w4", .task) { $0.title = "Update the pricing page"; $0.listId = "demo-2" }
         put("g1", .task) { $0.title = "Oat milk"; $0.listId = "demo-4" }
     }
