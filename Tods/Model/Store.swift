@@ -90,7 +90,12 @@ final class Store {
     init() {
         #if DEBUG
         if ProcessInfo.processInfo.arguments.contains("-demo") {
-            seedDemo()
+            let args = ProcessInfo.processInfo.arguments
+            if let i = args.firstIndex(of: "-demoSet"), i + 1 < args.count {
+                seedStoreDemo(args[i + 1])
+            } else {
+                seedDemo()
+            }
             return
         }
         #endif
@@ -137,6 +142,55 @@ final class Store {
         _ = add(.task) { $0.title = "Release"; $0.isSection = true; $0.listId = work }
         _ = add(.task) { $0.title = "Check a long task title that does not fit on one line and should wrap neatly onto the next one"; $0.listId = work; $0.important = true }
         _ = add(.task) { $0.title = "Update App Store screenshots"; $0.listId = work; $0.completed = true; $0.completedAt = now }
+    }
+
+    /// Sample data for the App Store screenshots (`-demo YES -demoSet store|group`).
+    /// Ids match the ones the screenshot screens open: list "demo-2" (Work), task "demo-6" (details).
+    private func seedStoreDemo(_ set: String) {
+        var n = 0.0
+        func put(_ id: String, _ kind: Kind, _ make: (inout Payload) -> Void) {
+            n += 1
+            var d = Payload()
+            d.position = n
+            d.myDayPosition = n
+            d.createdAt = now - 86_400_000 * 2
+            make(&d)
+            records[id] = Record(id: id, kind: kind, data: d, updatedAt: n, deleted: false)
+            recordsVersion &+= 1
+        }
+        put("demo-2", .list) { $0.name = "Work" }
+        put("demo-3", .list) { $0.name = "Personal" }
+        put("demo-4", .list) { $0.name = "Groceries" }
+        put("demo-6", .task) { $0.title = "Review the launch checklist"; $0.listId = "demo-2"; $0.important = true; $0.myDay = true
+            $0.note = "Ask Dmitry for the final screenshots before Friday." }
+        put("s1", .step) { $0.title = "Check the App Store texts"; $0.taskId = "demo-6"; $0.completed = true; $0.completedAt = now }
+        put("s2", .step) { $0.title = "Test sync on iPhone and Mac"; $0.taskId = "demo-6" }
+        put("s3", .step) { $0.title = "Send the build to the team"; $0.taskId = "demo-6" }
+        if set == "group" {
+            put("h1", .task) { $0.title = "Work"; $0.isSection = true; $0.myDay = true; $0.color = "blue"; $0.myDayPosition = 0 }
+            put("demo-6x", .task) { $0.title = "Reply to Maria about the contract"; $0.listId = "demo-2"; $0.myDay = true }
+            put("t2", .task) { $0.title = "Prepare the quarterly report"; $0.listId = "demo-2"; $0.myDay = true }
+            put("h2", .task) { $0.title = "Personal"; $0.isSection = true; $0.myDay = true; $0.color = "green" }
+            put("t3", .task) { $0.title = "Buy groceries"; $0.listId = "demo-3"; $0.myDay = true }
+            put("t4", .task) { $0.title = "Call Mom"; $0.listId = "demo-3"; $0.myDay = true; $0.important = true }
+            put("t5", .task) { $0.title = "Book a table for Friday"; $0.listId = "demo-3"; $0.myDay = true }
+            if var r = records["demo-6"] { r.data.myDayPosition = 1.5; records["demo-6"] = r }
+            return
+        }
+        put("h1", .task) { $0.title = "To Do"; $0.isSection = true; $0.myDay = true; $0.color = "purple"; $0.myDayPosition = 0 }
+        put("t1", .task) { $0.title = "Book a table for Friday"; $0.listId = "demo-3"; $0.myDay = true; $0.myDayPosition = 0.5 }
+        put("t2", .task) { $0.title = "Reply to Maria about the contract"; $0.listId = "demo-2"; $0.myDay = true }
+        put("t3", .task) { $0.title = "Pay the electricity bill"; $0.myDay = true }
+        put("h2", .task) { $0.title = "Think About"; $0.isSection = true; $0.myDay = true; $0.color = "gray" }
+        put("t4", .task) { $0.title = "Ideas for the team offsite"; $0.listId = "demo-2"; $0.myDay = true; $0.important = true }
+        put("t5", .task) { $0.title = "Weekend trip in January"; $0.myDay = true }
+        put("t6", .task) { $0.title = "Learn to bake sourdough"; $0.myDay = true }
+        // Work list (not in My Day unless marked).
+        put("w1", .task) { $0.title = "Prepare the quarterly report"; $0.listId = "demo-2" }
+        put("w2", .task) { $0.title = "Update the pricing page"; $0.listId = "demo-2" }
+        put("w3", .task) { $0.title = "Hire a second designer"; $0.listId = "demo-2" }
+        put("g1", .task) { $0.title = "Oat milk"; $0.listId = "demo-4" }
+        put("g2", .task) { $0.title = "Avocados"; $0.listId = "demo-4" }
     }
 
     func debugFind(_ title: String, kind: Kind) -> String? {

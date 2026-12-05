@@ -1,4 +1,4 @@
-# App Store screenshots on demo data, at the sizes App Store Connect asks for:
+# Raw App Store screenshots on the store demo data (-demoSet), for the marketing frames, at the sizes App Store Connect asks for:
 #   iPhone 6.9" (1320 x 2868, from an iPhone Pro Max simulator) and Mac (2880 x 1800).
 # Run it by hand: Actions -> App Store screenshots -> Run workflow. Results go to the appstore-shots branch.
 name: App Store screenshots
@@ -12,12 +12,6 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
-      - name: Store-ready demo data (no tuning button, no layout-test task, a shorter My Day)
-        run: |
-          sed -i '' 's/static let showsAddBarTuning = true/static let showsAddBarTuning = false/' Tods/Views/TaskListView.swift
-          sed -i '' '/Check a long task title that does not fit/d' Tods/Model/Store.swift
-          sed -i '' 's/for t in \["Renew the passport", "Book the dentist", "Call the landlord about the heater", "Pick up the dry cleaning", "Plan the team offsite", "Read the investor update"\]/for t in ["Renew the passport", "Book the dentist"]/' Tods/Model/Store.swift
-          git diff --stat
       - name: Build for iOS Simulator and macOS
         run: |
           xcodebuild -project Tods.xcodeproj -target Tods -sdk iphonesimulator \
@@ -36,13 +30,12 @@ jobs:
           xcrun simctl bootstatus "$UDID" -b
           xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           xcrun simctl install "$UDID" build/Debug-iphonesimulator/Tods.app
-          n=0
-          for screen in myday list detail home; do
-            n=$((n+1))
+          for shot in store:myday store:list store:detail group:myday; do
+            set=${shot%%:*}; screen=${shot##*:}
             xcrun simctl terminate "$UDID" com.andneiman.tododo 2>/dev/null || true
-            xcrun simctl launch "$UDID" com.andneiman.tododo -demo YES -demoScreen $screen
+            xcrun simctl launch "$UDID" com.andneiman.tododo -demo YES -demoSet $set -demoScreen $screen
             sleep 6
-            xcrun simctl io "$UDID" screenshot "out/iphone/$n-$screen.png"
+            xcrun simctl io "$UDID" screenshot "out/iphone/$set-$screen.png"
           done
           sips -g pixelWidth -g pixelHeight out/iphone/*.png
       - name: Mac screenshots (the Tods window on a plain background)
@@ -59,12 +52,12 @@ jobs:
           if let n = big?[kCGWindowNumber as String] as? Int { print(n) }
           SWIFT
           n=0
-          for screen in myday list detail; do
+          for screen in myday detail; do
             n=$((n+1))
             pkill -x Tods 2>/dev/null || true
             sleep 1
             rm -rf ~/Library/Saved\ Application\ State/com.andneiman.tododo.savedState
-            open dd/Build/Products/Debug/Tods.app --args -demo YES -demoScreen $screen -ApplePersistenceIgnoreState YES
+            open dd/Build/Products/Debug/Tods.app --args -demo YES -demoSet store -demoScreen $screen -ApplePersistenceIgnoreState YES
             sleep 7
             WID=$(swift winid.swift)
             echo "$screen: window $WID"
