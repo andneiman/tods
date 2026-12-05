@@ -453,9 +453,15 @@ struct TaskInspector: ViewModifier {
                 }
             }
             .inspectorColumnWidth(min: 308, ideal: 352, max: 484)
-            // Same light gray as the sidebar (the default inspector gray is a touch darker).
+            // White like the list, set apart by a thin line on its left (like Notes and Mail).
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(Color(white: 0.965).ignoresSafeArea())
+            .background(Color.white.ignoresSafeArea())
+            .overlay(alignment: .leading) {
+                Rectangle()
+                    .fill(Color.black.opacity(0.12))
+                    .frame(width: 0.5)
+                    .ignoresSafeArea()
+            }
         }
         #else
         content.sheet(item: sheetItem) { ref in

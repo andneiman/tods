@@ -427,11 +427,19 @@ private struct MacTaskPane: View {
                         }
                     }
 
-                    Divider()
-                        .padding(.vertical, 12)
-
+                    // The note reads as text, not as one more menu row: a soft gray box right under the steps.
                     NoteField(task: task)
-                        .padding(.bottom, 12)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 10)
+                        .background(
+                            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                                .fill(Color(white: 0.96))
+                        )
+                        .padding(.top, 14)
+
+                    Divider()
+                        .padding(.vertical, 14)
+
                     PaneRow(
                         icon: task.isMyDay ? "sun.max.fill" : "sun.max",
                         title: task.isMyDay ? "Added to My Day" : "Add to My Day",
